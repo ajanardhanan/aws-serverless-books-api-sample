@@ -21,7 +21,9 @@ exports.handler = async (event: any)  => {
         const functionToTest = process.env.FN_NEW_VERSION || 'books-create';
         console.log('Testing new function version: ' + functionToTest);
     
-        const book = {isbn: '1-111-111-111', title: 'Smoke Test', year: '1111', author: 'Test', publisher: 'Test', rating: 1, pages: 111};
+        // ISBN must be a valid, already-normalized (no hyphens/spaces) ISBN-13 so that the
+        // value stored by CreateBook matches the key used for the GetItem lookup below.
+        const book = {isbn: '9781111111113', title: 'Smoke Test', year: '1111', author: 'Test', publisher: 'Test', rating: 1, pages: 111};
         const request = {
           body: JSON.stringify(book)
         }
