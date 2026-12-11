@@ -102,4 +102,24 @@ describe('update-status handler', () => {
     const response = await handler(event('book-1', { status: 'CHECKED_OUT', expectedStatus: 'AVAILABLE' }));
     expect(response.statusCode).to.equal(500);
   });
+
+  it('accepts QUARANTINED as a valid target status', async () => {
+    ddbMock.on(UpdateItemCommand).resolves({
+      Attributes: {
+        isbn: { S: 'book-1' }, title: { S: 't' }, author: { S: 'a' },
+        status: { S: 'QUARANTINED' }, version: { N: '4' }
+      }
+    });
+
+    const response = await handler(event('book-1', { status: 'QUARANTINED', expectedStatus: 'CHECKED_OUT' }));
+
+    expect(response.statusCode).to.equal(200);
+    expect(JSON.parse(response.body).status).to.equal('QUARANTINED');
+  });
+
+  it('still rejects an unknown status value with 400', async () => {
+    const response = await handler(event('book-1', { status: 'ON_FIRE', expectedStatus: 'AVAILABLE' }));
+    expect(response.statusCode).to.equal(400);
+    expect(ddbMock.commandCalls(UpdateItemCommand)).to.have.length(0);
+  });
 });
