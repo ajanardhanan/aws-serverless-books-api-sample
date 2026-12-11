@@ -58,7 +58,9 @@ async function handler(event: any): Promise<APIGatewayProxyResult> {
         author: { S: author },
         publisher: { S: publisher },
         rating: { N: rating.toString() },
-        pages: { N: pages.toString() }
+        pages: { N: pages.toString() },
+        status: { S: 'AVAILABLE' },
+        version: { N: '0' }
       },
       ConditionExpression: 'attribute_not_exists(isbn)'
     };

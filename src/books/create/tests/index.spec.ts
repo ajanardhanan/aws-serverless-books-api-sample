@@ -46,7 +46,9 @@ describe('create book tests', () => {
           author: {S: book.author},
           publisher: {S: book.publisher},
           rating: {N: book.rating.toString()},
-          pages: {N: book.pages.toString()}
+          pages: {N: book.pages.toString()},
+          status: {S: 'AVAILABLE'},
+          version: {N: '0'}
       },
       ConditionExpression: 'attribute_not_exists(isbn)'
     })).to.have.length(1);
@@ -77,7 +79,9 @@ describe('create book tests', () => {
           author: {S: book.author},
           publisher: {S: book.publisher},
           rating: {N: book.rating.toString()},
-          pages: {N: book.pages.toString()}
+          pages: {N: book.pages.toString()},
+          status: {S: 'AVAILABLE'},
+          version: {N: '0'}
       },
       ConditionExpression: 'attribute_not_exists(isbn)'
     })).to.have.length(1);
@@ -202,7 +206,9 @@ describe('create book tests', () => {
           author: {S: book.author},
           publisher: {S: book.publisher},
           rating: {N: book.rating.toString()},
-          pages: {N: book.pages.toString()}
+          pages: {N: book.pages.toString()},
+          status: {S: 'AVAILABLE'},
+          version: {N: '0'}
       },
       ConditionExpression: 'attribute_not_exists(isbn)'
     })).to.have.length(1);

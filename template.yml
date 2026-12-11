@@ -101,7 +101,69 @@ Resources:
             Method: get
             RestApiId:
               Ref: BooksApi
-  
+
+  GetBook:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: cjs
+        Minify: true
+        Target: "es2020"
+        Sourcemap: false
+        EntryPoints:
+          - index.ts
+    Properties:
+      FunctionName: !Sub '${Stage}-books-get-one'
+      CodeUri: src/books/get-one/
+      Handler: index.handler
+      Environment:
+        Variables:
+          TABLE: !Ref BooksTable
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref BooksTable
+      Events:
+        ApiEvent:
+          Type: Api
+          Properties:
+            Path: /books/{id}
+            Method: get
+            RestApiId:
+              Ref: BooksApi
+
+  UpdateBookStatus:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: cjs
+        Minify: true
+        Target: "es2020"
+        Sourcemap: false
+        EntryPoints:
+          - index.ts
+    Properties:
+      FunctionName: !Sub '${Stage}-books-update-status'
+      CodeUri: src/books/update-status/
+      Handler: index.handler
+      Environment:
+        Variables:
+          TABLE: !Ref BooksTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BooksTable
+      Events:
+        ApiEvent:
+          Type: Api
+          Properties:
+            Path: /books/{id}/status
+            Method: patch
+            RestApiId:
+              Ref: BooksApi
+            Auth:
+              Authorizer: CognitoAuth
+
   CreateBook:
     Type: AWS::Serverless::Function
     Metadata:
