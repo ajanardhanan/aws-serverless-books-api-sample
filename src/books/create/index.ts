@@ -2,8 +2,14 @@
 // SPDX-License-Identifier: MIT-0
 
 import { APIGatewayProxyResult } from 'aws-lambda';
-import { DynamoDBClient, DynamoDBClientConfig, PutItemCommand } from '@aws-sdk/client-dynamodb';
+import {
+  ConditionalCheckFailedException,
+  DynamoDBClient,
+  DynamoDBClientConfig,
+  PutItemCommand
+} from '@aws-sdk/client-dynamodb';
 import * as AWSXRay from 'aws-xray-sdk-core';
+import { normalizeIsbn } from './isbn';
 
 const ddbOptions: DynamoDBClientConfig = {};
 
@@ -16,12 +22,33 @@ const client = process.env.AWS_SAM_LOCAL
   ? new DynamoDBClient(ddbOptions)
   : AWSXRay.captureAWSv3Client(new DynamoDBClient(ddbOptions));
 
-async function handler(event: any): Promise<APIGatewayProxyResult> {
-  let response: APIGatewayProxyResult;
-  try {
-    const book = JSON.parse(event.body);
-    const { isbn, title, year, author, publisher, rating, pages } = book;
+function jsonError(statusCode: number, message: string): APIGatewayProxyResult {
+  return {
+    statusCode,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message })
+  };
+}
 
+const badRequest = (message: string): APIGatewayProxyResult => jsonError(400, message);
+const conflict = (message: string): APIGatewayProxyResult => jsonError(409, message);
+
+async function handler(event: any): Promise<APIGatewayProxyResult> {
+  let book: any;
+  try {
+    book = JSON.parse(event.body);
+  } catch {
+    return badRequest('Request body is not valid JSON');
+  }
+
+  const isbn = normalizeIsbn(book?.isbn);
+  if (isbn === null) {
+    return badRequest('A valid ISBN-10 or ISBN-13 "isbn" field is required');
+  }
+
+  const { title, year, author, publisher, rating, pages } = book;
+
+  try {
     const params = {
       TableName: process.env.TABLE || 'books',
       Item: {
@@ -32,24 +59,26 @@ async function handler(event: any): Promise<APIGatewayProxyResult> {
         publisher: { S: publisher },
         rating: { N: rating.toString() },
         pages: { N: pages.toString() }
-      }
+      },
+      ConditionExpression: 'attribute_not_exists(isbn)'
     };
     await client.send(new PutItemCommand(params));
 
-    response = {
+    return {
       statusCode: 201,
       headers: { 'Content-Type': 'application/json' },
       body: ''
     };
-
   } catch (e) {
-    response = {
+    if (e instanceof ConditionalCheckFailedException) {
+      return conflict('A book with this ISBN already exists');
+    }
+    return {
       statusCode: 500,
       headers: {},
       body: ''
     };
   }
-  return response;
 }
 
 export { handler };
