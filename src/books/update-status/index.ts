@@ -22,7 +22,7 @@ const client = process.env.AWS_SAM_LOCAL
   ? new DynamoDBClient(ddbOptions)
   : AWSXRay.captureAWSv3Client(new DynamoDBClient(ddbOptions));
 
-const VALID = new Set(['AVAILABLE', 'CHECKED_OUT']);
+const VALID = new Set(['AVAILABLE', 'CHECKED_OUT', 'QUARANTINED']);
 
 function json(statusCode: number, body: unknown): APIGatewayProxyResult {
   return {
@@ -69,7 +69,7 @@ async function handler(event: any): Promise<APIGatewayProxyResult> {
   const { status, expectedStatus } = body ?? {};
   if (!VALID.has(status) || !VALID.has(expectedStatus)) {
     return json(400, {
-      message: '"status" and "expectedStatus" must each be AVAILABLE or CHECKED_OUT'
+      message: '"status" and "expectedStatus" must each be AVAILABLE, CHECKED_OUT or QUARANTINED'
     });
   }
 

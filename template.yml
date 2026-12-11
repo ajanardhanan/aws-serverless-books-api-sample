@@ -210,6 +210,74 @@ Resources:
                   - aws.cognito.signin.user.admin
               Authorizer: CognitoAuth
 
+  # --- Book Quarantine (RFC-2026-022 consumer): bus + rule + handler + audit table ---
+
+  QuarantineBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub 'book-quarantine-${Stage}'
+
+  QuarantineAuditTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${Stage}-quarantine-audit'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: eventId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: eventId
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: project
+          Value: my-project
+        - Key: environment
+          Value: !Ref Stage
+
+  QuarantineBook:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: cjs
+        Minify: true
+        Target: "es2020"
+        Sourcemap: false
+        EntryPoints:
+          - index.ts
+    Properties:
+      FunctionName: !Sub '${Stage}-books-quarantine'
+      CodeUri: src/books/quarantine/
+      Handler: index.handler
+      Environment:
+        Variables:
+          BOOKS_TABLE: !Ref BooksTable
+          AUDIT_TABLE: !Ref QuarantineAuditTable
+          EVENT_BUS_NAME: !Ref QuarantineBus
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BooksTable
+        - DynamoDBWritePolicy:
+            TableName: !Ref QuarantineAuditTable
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - events:PutEvents
+              Resource: !GetAtt QuarantineBus.Arn
+      Events:
+        QuarantineRequested:
+          Type: EventBridgeRule
+          Properties:
+            EventBusName: !Ref QuarantineBus
+            Pattern:
+              source:
+                - loans.api
+              detail-type:
+                - BookQuarantineRequested
+
   BooksTable:
     Type: AWS::Serverless::SimpleTable
     Properties:
@@ -354,3 +422,9 @@ Outputs:
   BooksTable:
     Description: "DynamoDB table where we will be storing books"
     Value: !Ref BooksTable
+  QuarantineBusName:
+    Description: "Name of the shared quarantine EventBridge bus (configure loans-api QuarantineEventBusName with this)"
+    Value: !Ref QuarantineBus
+  QuarantineBusArn:
+    Description: "ARN of the shared quarantine EventBridge bus (configure loans-api QuarantineEventBusArn with this)"
+    Value: !GetAtt QuarantineBus.Arn
