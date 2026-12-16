@@ -122,4 +122,45 @@ describe('update-status handler', () => {
     expect(response.statusCode).to.equal(400);
     expect(ddbMock.commandCalls(UpdateItemCommand)).to.have.length(0);
   });
+
+  it('claims a HOLD_PENDING_PICKUP book for the matching claimant -> 200', async () => {
+    ddbMock.on(UpdateItemCommand).resolves({
+      Attributes: {
+        isbn: { S: 'book-1' }, title: { S: 't' }, author: { S: 'a' },
+        status: { S: 'CHECKED_OUT' }, version: { N: '5' }
+      }
+    });
+
+    const response = await handler(event('book-1', {
+      status: 'CHECKED_OUT', expectedStatus: 'HOLD_PENDING_PICKUP', claimant: 'user-123'
+    }));
+
+    expect(response.statusCode).to.equal(200);
+    const call = ddbMock.commandCalls(UpdateItemCommand)[0];
+    const input = call.args[0].input;
+    // claim is conditional on both the hold status and the exact claimant
+    expect(input.ConditionExpression).to.contain('heldFor = :claimant');
+    expect(input.ExpressionAttributeValues![':claimant']).to.deep.equal({ S: 'user-123' });
+    // hold fields are cleared
+    expect(input.UpdateExpression).to.contain('REMOVE heldFor, holdExpiresAt');
+  });
+
+  it('returns 409 when a non-held user tries to claim (conditional fails)', async () => {
+    ddbMock.on(UpdateItemCommand).rejects(ccfe());
+    ddbMock.on(GetItemCommand).resolves({ Item: { isbn: { S: 'book-1' }, status: { S: 'HOLD_PENDING_PICKUP' } } });
+
+    const response = await handler(event('book-1', {
+      status: 'CHECKED_OUT', expectedStatus: 'HOLD_PENDING_PICKUP', claimant: 'intruder'
+    }));
+
+    expect(response.statusCode).to.equal(409);
+  });
+
+  it('returns 400 when a claim omits the claimant', async () => {
+    const response = await handler(event('book-1', {
+      status: 'CHECKED_OUT', expectedStatus: 'HOLD_PENDING_PICKUP'
+    }));
+    expect(response.statusCode).to.equal(400);
+    expect(ddbMock.commandCalls(UpdateItemCommand)).to.have.length(0);
+  });
 });

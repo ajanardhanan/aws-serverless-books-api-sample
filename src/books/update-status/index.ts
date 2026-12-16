@@ -22,7 +22,7 @@ const client = process.env.AWS_SAM_LOCAL
   ? new DynamoDBClient(ddbOptions)
   : AWSXRay.captureAWSv3Client(new DynamoDBClient(ddbOptions));
 
-const VALID = new Set(['AVAILABLE', 'CHECKED_OUT', 'QUARANTINED']);
+const VALID = new Set(['AVAILABLE', 'CHECKED_OUT', 'QUARANTINED', 'HOLD_PENDING_PICKUP']);
 
 function json(statusCode: number, body: unknown): APIGatewayProxyResult {
   return {
@@ -66,30 +66,54 @@ async function handler(event: any): Promise<APIGatewayProxyResult> {
     return json(400, { message: 'Request body is not valid JSON' });
   }
 
-  const { status, expectedStatus } = body ?? {};
+  const { status, expectedStatus, claimant } = body ?? {};
   if (!VALID.has(status) || !VALID.has(expectedStatus)) {
     return json(400, {
-      message: '"status" and "expectedStatus" must each be AVAILABLE, CHECKED_OUT or QUARANTINED'
+      message: '"status" and "expectedStatus" must each be AVAILABLE, CHECKED_OUT, QUARANTINED or HOLD_PENDING_PICKUP'
     });
   }
 
-  try {
-    const { Attributes } = await client.send(new UpdateItemCommand({
-      TableName: process.env.TABLE || 'books',
-      Key: { isbn: { S: id } },
-      UpdateExpression: 'SET #s = :newStatus ADD #v :one',
-      ConditionExpression:
-        'attribute_exists(isbn) AND (#s = :expected OR (attribute_not_exists(#s) AND :expected = :available))',
-      ExpressionAttributeNames: { '#s': 'status', '#v': 'version' },
-      ExpressionAttributeValues: {
-        ':newStatus': { S: status },
-        ':expected': { S: expectedStatus },
-        ':available': { S: 'AVAILABLE' },
-        ':one': { N: '1' }
-      },
-      ReturnValues: 'ALL_NEW'
-    }));
+  // Claim transition: a reserved user checks out a HOLD_PENDING_PICKUP book. The
+  // condition requires the book to still be held for exactly this claimant, so only
+  // the reserved user can claim (and only once). Hold fields are cleared on success.
+  const isClaim = expectedStatus === 'HOLD_PENDING_PICKUP' && status === 'CHECKED_OUT';
+  if (isClaim && (typeof claimant !== 'string' || claimant.length === 0)) {
+    return json(400, { message: 'A "claimant" is required to claim a HOLD_PENDING_PICKUP book' });
+  }
 
+  try {
+    const command = isClaim
+      ? new UpdateItemCommand({
+          TableName: process.env.TABLE || 'books',
+          Key: { isbn: { S: id } },
+          UpdateExpression: 'SET #s = :newStatus REMOVE heldFor, holdExpiresAt ADD #v :one',
+          ConditionExpression: 'attribute_exists(isbn) AND #s = :expected AND heldFor = :claimant',
+          ExpressionAttributeNames: { '#s': 'status', '#v': 'version' },
+          ExpressionAttributeValues: {
+            ':newStatus': { S: status },
+            ':expected': { S: expectedStatus },
+            ':claimant': { S: claimant },
+            ':one': { N: '1' }
+          },
+          ReturnValues: 'ALL_NEW'
+        })
+      : new UpdateItemCommand({
+          TableName: process.env.TABLE || 'books',
+          Key: { isbn: { S: id } },
+          UpdateExpression: 'SET #s = :newStatus ADD #v :one',
+          ConditionExpression:
+            'attribute_exists(isbn) AND (#s = :expected OR (attribute_not_exists(#s) AND :expected = :available))',
+          ExpressionAttributeNames: { '#s': 'status', '#v': 'version' },
+          ExpressionAttributeValues: {
+            ':newStatus': { S: status },
+            ':expected': { S: expectedStatus },
+            ':available': { S: 'AVAILABLE' },
+            ':one': { N: '1' }
+          },
+          ReturnValues: 'ALL_NEW'
+        });
+
+    const { Attributes } = await client.send(command);
     return json(200, toDto(Attributes as Record<string, any>));
   } catch (e) {
     if (e instanceof ConditionalCheckFailedException) {
