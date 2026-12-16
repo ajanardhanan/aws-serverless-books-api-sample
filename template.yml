@@ -120,9 +120,14 @@ Resources:
       Environment:
         Variables:
           TABLE: !Ref BooksTable
+          HOLDS_TABLE: !Ref HoldsTable
+          HOLD_TTL_HOURS: '24'
       Policies:
-        - DynamoDBReadPolicy:
+        # CRUD (not just read) because a read may lazily advance an expired hold.
+        - DynamoDBCrudPolicy:
             TableName: !Ref BooksTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref HoldsTable
       Events:
         ApiEvent:
           Type: Api
@@ -159,6 +164,78 @@ Resources:
           Properties:
             Path: /books/{id}/status
             Method: patch
+            RestApiId:
+              Ref: BooksApi
+            Auth:
+              Authorizer: CognitoAuth
+
+  JoinHold:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: cjs
+        Minify: true
+        Target: "es2020"
+        Sourcemap: false
+        EntryPoints:
+          - join.ts
+    Properties:
+      FunctionName: !Sub '${Stage}-books-join-hold'
+      CodeUri: src/books/holds/
+      Handler: join.handler
+      Environment:
+        Variables:
+          TABLE: !Ref BooksTable
+          HOLDS_TABLE: !Ref HoldsTable
+          HOLD_TTL_HOURS: '24'
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BooksTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref HoldsTable
+      Events:
+        ApiEvent:
+          Type: Api
+          Properties:
+            Path: /books/{id}/holds
+            Method: post
+            RestApiId:
+              Ref: BooksApi
+            Auth:
+              Authorizer: CognitoAuth
+
+  ReleaseBook:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: cjs
+        Minify: true
+        Target: "es2020"
+        Sourcemap: false
+        EntryPoints:
+          - release.ts
+    Properties:
+      FunctionName: !Sub '${Stage}-books-release'
+      CodeUri: src/books/holds/
+      Handler: release.handler
+      Environment:
+        Variables:
+          TABLE: !Ref BooksTable
+          HOLDS_TABLE: !Ref HoldsTable
+          HOLD_TTL_HOURS: '24'
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BooksTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref HoldsTable
+      Events:
+        ApiEvent:
+          Type: Api
+          Properties:
+            Path: /books/{id}/release
+            Method: post
             RestApiId:
               Ref: BooksApi
             Auth:
@@ -277,6 +354,29 @@ Resources:
                 - loans.api
               detail-type:
                 - BookQuarantineRequested
+
+  HoldsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${Stage}-book-holds'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: bookId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: bookId
+          KeyType: HASH
+        - AttributeName: createdAt
+          KeyType: RANGE
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: project
+          Value: my-project
+        - Key: environment
+          Value: !Ref Stage
 
   BooksTable:
     Type: AWS::Serverless::SimpleTable
