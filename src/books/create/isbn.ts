@@ -68,19 +68,57 @@ function isValidIsbn13(value: string): boolean {
   return sum % 10 === 0;
 }
 
-/**
- * Generates a canonical normalized form of an ISBN.
- *
- * @param raw - The raw ISBN string.
- * @returns The canonical normalized form of the ISBN, or null if invalid.
- */
-export function generateCanonicalIsbn(raw: string): string | null {
-  const cleaned = raw.replace(/[\s-]/g, '');
-  if (cleaned.length === 10) {
-    return isValidIsbn10(cleaned) ? cleaned.toUpperCase() : null;
+// =============================================================================
+// 2026-022: Book Quarantine on Loan Dispute (event-driven) (aws-serverless-books-api-sample)
+// =============================================================================
+export interface 2026022PolicyInput {
+  correlationId: string;
+  sandboxId?: string;
+  overdueDays?: number;
+  fineCents?: number;
+  damaged?: boolean;
+  holdExpired?: boolean;
+  memberId?: string;
+  bookId?: string;
+}
+
+export interface 2026022PolicyResult {
+  ok: boolean;
+  epicKey: string;
+  repo: string;
+  action: string;
+  assessedFineCents: number;
+  suspendMember: boolean;
+  quarantineBook: boolean;
+  sandboxId: string;
+  propagatedHeaders: Record<string, string>;
+}
+
+export function evaluate2026022Policy(input: 2026022PolicyInput): 2026022PolicyResult {
+  if (!input.correlationId || !input.correlationId.trim()) {
+    throw new Error('Missing required idempotency correlationId');
   }
-  if (cleaned.length === 13) {
-    return isValidIsbn13(cleaned)? cleaned : null;
-  }
-  return null;
+  const overdueDays = Math.max(0, Number(input.overdueDays ?? 0));
+  const assessedFineCents = Number(input.fineCents ?? (input.damaged ? 1500 : overdueDays * 500));
+  const suspendMember = assessedFineCents >= 1000;
+  const quarantineBook = Boolean(input.damaged);
+  const action = quarantineBook
+    ? 'QUARANTINE_AND_NOTIFY'
+    : input.holdExpired
+      ? 'EXPIRE_WAITLIST_HOLD'
+      : suspendMember
+        ? 'ESCALATE_FINE_AND_SUSPEND'
+        : 'RECORD_STANDARD_EVENT';
+
+  return {
+    ok: true,
+    epicKey: '2026-022',
+    repo: 'aws-serverless-books-api-sample',
+    action,
+    assessedFineCents,
+    suspendMember,
+    quarantineBook,
+    sandboxId: input.sandboxId ?? 'baseline',
+    propagatedHeaders: input.sandboxId ? { baggage: `sandbox-id=${input.sandboxId}` } : {},
+  };
 }
