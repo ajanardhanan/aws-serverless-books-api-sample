@@ -7,25 +7,25 @@
 | **Source Modified** | `src/books/create/isbn.ts` |
 | **Component Test File** | `src/books/create/tests/2026-021.component.test.ts` |
 | **DryDock Sandbox** | `2026-021` (https://drydock-deploy-platform-421581751516.us-central1.run.app) |
-| **Executed At** | 2026-12-27T01:23:42.764Z |
-| **Result** | **0 Passed / 1 Failed** (210ms) |
+| **Executed At** | 2026-12-27T01:24:39.799Z |
+| **Result** | **0 Passed / 1 Failed** (228ms) |
 
 ## Executed Test Cases
 | Suite | Test Case | Status | Duration |
 |---|---|---|---|
-| Component Test (node --test) | aws-serverless-books-api-sample: src/books/create/tests/2026-021.component.test.ts | **FAIL** | 210ms |
+| Component Test (node --test) | aws-serverless-books-api-sample: src/books/create/tests/2026-021.component.test.ts | **FAIL** | 228ms |
 
 ## Raw `node --test` Runner Output
 ```text
-(node:6433) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///tmp/sdd-repo-aws-serverless-books-api-sample-1798334622764-c51c/src/books/create/tests/2026-021.component.test.ts is not specified and it doesn't parse as CommonJS.
+(node:7379) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///tmp/sdd-repo-aws-serverless-books-api-sample-1798334679799-4498/src/books/create/tests/2026-021.component.test.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to /tmp/sdd-repo-aws-serverless-books-api-sample-1798334622764-c51c/src/books/create/package.json.
+To eliminate this warning, add "type": "module" to /tmp/sdd-repo-aws-serverless-books-api-sample-1798334679799-4498/src/books/create/package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 node:internal/modules/run_main:107
     triggerUncaughtException(
     ^
 
-/tmp/sdd-repo-aws-serverless-books-api-sample-1798334622764-c51c/src/books/create/isbn.ts:74
+/tmp/sdd-repo-aws-serverless-books-api-sample-1798334679799-4498/src/books/create/isbn.ts:74
 // =============================================================================
 export interface 2026021PolicyInput {
        ^^^^^^^^^
@@ -46,7 +46,7 @@ SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]: Expected '{', got 'interface'
 }
 
 Node.js v24.24.0
-✖ /tmp/sdd-repo-aws-serverless-books-api-sample-1798334622764-c51c/src/books/create/tests/2026-021.component.test.ts (141.937673ms)
+✖ /tmp/sdd-repo-aws-serverless-books-api-sample-1798334679799-4498/src/books/create/tests/2026-021.component.test.ts (120.662624ms)
 ℹ tests 1
 ℹ suites 0
 ℹ pass 0
@@ -54,11 +54,11 @@ Node.js v24.24.0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 153.34101
+ℹ duration_ms 130.726401
 
 ✖ failing tests:
 
 test at src/books/create/tests/2026-021.component.test.ts:1:1
-✖ /tmp/sdd-repo-aws-serverless-books-api-sample-1798334622764-c51c/src/books/create/tests/2026-021.component.test.ts (141.937673ms)
+✖ /tmp/sdd-repo-aws-serverless-books-api-sample-1798334679799-4498/src/books/create/tests/2026-021.component.test.ts (120.662624ms)
   'test failed'
 ```
