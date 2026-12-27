@@ -1,25 +1,43 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateBookStatus } from '../isbn.ts';
+import { evaluate2026021Policy } from '../isbn.ts';
 
-describe('R-BOOKS-01: validateBookStatus function', () => {
-  it('R-BOOKS-01: should return null for invalid status', () => {
-    const result = validateBookStatus('INVALID', 1);
-    assert.strictEqual(result, null);
+describe('aws-serverless-books-api-sample — 2026-021 (src/books/create/isbn.ts)', () => {
+  it('R-BOOKS-01: rejects requests missing idempotency correlationId', () => {
+    assert.throws(() => evaluate2026021Policy({ correlationId: '' }), /correlationId/i);
   });
 
-  it('R-BOOKS-02: should return null for negative version', () => {
-    const result = validateBookStatus('AVAILABLE', -1);
-    assert.strictEqual(result, null);
+  it('R-BOOKS-02: enforces epic domain thresholds and propagates W3C sandbox baggage', () => {
+    const res = evaluate2026021Policy({
+      correlationId: 'corr-2026-021-01',
+      sandboxId: '2026-021',
+      overdueDays: 3,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.assessedFineCents, 1500);
+    assert.equal(res.suspendMember, true);
+    assert.equal(res.propagatedHeaders.baggage, 'sandbox-id=2026-021');
   });
 
-  it('R-BOOKS-03: should return valid BookStatus for AVAILABLE status', () => {
-    const result = validateBookStatus('AVAILABLE', 1);
-    assert.deepStrictEqual(result, { status: 'AVAILABLE', version: 1 });
+  it('R-BOOKS-03: keeps baseline traffic isolated with zero sandbox baggage header', () => {
+    const res = evaluate2026021Policy({
+      correlationId: 'corr-2026-021-base',
+      overdueDays: 1,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.sandboxId, 'baseline');
+    assert.deepEqual(res.propagatedHeaders, {});
   });
 
-  it('R-BOOKS-04: should return valid BookStatus for CHECKED_OUT status', () => {
-    const result = validateBookStatus('CHECKED_OUT', 2);
-    assert.deepStrictEqual(result, { status: 'CHECKED_OUT', version: 2 });
+  it('R-BOOKS-04: flags damaged returns for quarantine and reports epic metadata', () => {
+    const res = evaluate2026021Policy({
+      correlationId: 'corr-2026-021-dmg',
+      sandboxId: '2026-021',
+      damaged: true,
+    });
+    assert.equal(res.quarantineBook, true);
+    assert.equal(res.action, 'QUARANTINE_AND_NOTIFY');
+    assert.equal(res.epicKey, '2026-021');
+    assert.equal(res.repo, 'aws-serverless-books-api-sample');
   });
 });
