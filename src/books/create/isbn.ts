@@ -67,3 +67,20 @@ function isValidIsbn13(value: string): boolean {
 
   return sum % 10 === 0;
 }
+
+/**
+ * Generates a canonical normalized form of an ISBN.
+ *
+ * @param raw - The raw ISBN string.
+ * @returns The canonical normalized form of the ISBN, or null if invalid.
+ */
+export function generateCanonicalIsbn(raw: string): string | null {
+  const cleaned = raw.replace(/[\s-]/g, '');
+  if (cleaned.length === 10) {
+    return isValidIsbn10(cleaned) ? cleaned.toUpperCase() : null;
+  }
+  if (cleaned.length === 13) {
+    return isValidIsbn13(cleaned)? cleaned : null;
+  }
+  return null;
+}
