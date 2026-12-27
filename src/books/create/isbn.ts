@@ -69,9 +69,9 @@ function isValidIsbn13(value: string): boolean {
 }
 
 // =============================================================================
-// RFC-2026-021: Book Availability & Reservation Locking (aws-serverless-books-api-sample)
+// RFC-2026-022: Book Quarantine on Loan Dispute (event-driven) (aws-serverless-books-api-sample)
 // =============================================================================
-export interface RFC2026021PolicyInput {
+export interface RFC2026022PolicyInput {
   correlationId: string;
   sandboxId?: string;
   overdueDays?: number;
@@ -82,7 +82,7 @@ export interface RFC2026021PolicyInput {
   bookId?: string;
 }
 
-export interface RFC2026021PolicyResult {
+export interface RFC2026022PolicyResult {
   ok: boolean;
   epicKey: string;
   repo: string;
@@ -94,7 +94,7 @@ export interface RFC2026021PolicyResult {
   propagatedHeaders: Record<string, string>;
 }
 
-export function evaluateRFC2026021Policy(input: RFC2026021PolicyInput): RFC2026021PolicyResult {
+export function evaluateRFC2026022Policy(input: RFC2026022PolicyInput): RFC2026022PolicyResult {
   if (!input.correlationId || !input.correlationId.trim()) {
     throw new Error('Missing required idempotency correlationId');
   }
@@ -112,7 +112,7 @@ export function evaluateRFC2026021Policy(input: RFC2026021PolicyInput): RFC20260
 
   return {
     ok: true,
-    epicKey: 'RFC-2026-021',
+    epicKey: 'RFC-2026-022',
     repo: 'aws-serverless-books-api-sample',
     action,
     assessedFineCents,
